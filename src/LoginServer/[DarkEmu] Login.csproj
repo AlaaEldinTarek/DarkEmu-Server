@@ -10,7 +10,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>LoginServer</RootNamespace>
     <AssemblyName>DarkEmu - JoinServer</AssemblyName>
-    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <IsWebBootstrapper>false</IsWebBootstrapper>
     <FileUpgradeFlags>
@@ -131,7 +131,10 @@
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
       <DependentUpon>Settings.settings</DependentUpon>
     </Compile>
+    <Compile Include="Utility\Blowfish.cs" />
     <Compile Include="Utility\Decode.cs" />
+    <Compile Include="Utility\Handshake.cs" />
+    <Compile Include="Utility\HandshakeHelpers.cs" />
     <Compile Include="Utility\INI.cs" />
     <Compile Include="Utility\MD5.cs" />
     <Compile Include="Utility\Networking.cs" />

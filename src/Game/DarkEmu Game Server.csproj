@@ -10,7 +10,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>DarkEmu_GameServer</RootNamespace>
     <AssemblyName>DarkEmu - GameServer</AssemblyName>
-    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <FileUpgradeFlags>
     </FileUpgradeFlags>
@@ -178,7 +178,10 @@
     <Compile Include="_Todo\Public\Union.cs" />
     <Compile Include="_Todo\Public\Storage.cs" />
     <Compile Include="_Todo\Quest\QuestSystem.cs" />
+    <Compile Include="System\Blowfish.cs" />
     <Compile Include="System\Debugger.cs" />
+    <Compile Include="System\Handshake.cs" />
+    <Compile Include="System\HandshakeHelpers.cs" />
     <Compile Include="Filesystem\Load_Data.cs" />
     <Compile Include="_Todo\Framework\Framework.aList.cs" />
     <Compile Include="_Todo\Framework\Framework.Decode.cs" />

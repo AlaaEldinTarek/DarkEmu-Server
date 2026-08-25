@@ -195,18 +195,20 @@ namespace GameServer
         #region Events
         public void _OnReceiveData(Systems.Decode de)
         {
+            Console.WriteLine("_OnReceiveData: opcode=0x{0:X4} length={1}", de.opcode, de.buffer?.Length ?? -1);
             try
             {
                 //Todo: Add exception details for catching bad information.
                 Systems.oPCode(de);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-
+                Console.WriteLine("_OnReceiveData error: {0}", ex);
             }
         }
         public void _OnClientConnect(ref object de, Systems.Client net)
         {
+            Console.WriteLine("_OnClientConnect fired");
             try
             {
                 de = new Systems(net);

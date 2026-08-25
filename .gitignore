@@ -27,3 +27,8 @@ obj/
 [Rr]elease*/
 _ReSharper*/
 [Tt]est[Rr]esult*
+
+# Local build/deploy output for this session's testing - redundant with the
+# tracked src/*/Gameserver Datafiles and Loginserver Data Files, and contains
+# machine-specific Settings.ini (DB connection string) plus runtime logs.
+/Deploy/

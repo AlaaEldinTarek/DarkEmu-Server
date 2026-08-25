@@ -21,6 +21,13 @@ namespace LoginServer
             {
                 Systems sys = (Systems)decode.Packet;
                 sys.PacketInformation = decode;
+
+                if (sys.client.HsState != HandshakeState.Completed)
+                {
+                    Handshake.HandlePacket(decode, sys.client);
+                    return;
+                }
+
                 PacketReader Reader = new PacketReader(sys.PacketInformation.buffer);
 
                 //Console.WriteLine("Opcode: {0}",decode.opcode);
@@ -43,6 +50,7 @@ namespace LoginServer
                         sys.client.Send(ServerListPacket(sys.client.Version));
                         break;
                     case CLIENT.CLIENT_AUTH:
+                    case CLIENT.CLIENT_AUTH_GLOBAL:
                         sys.Connect();
                         break;
                     case CLIENT.CLIENT_OPEN:
@@ -54,7 +62,8 @@ namespace LoginServer
                         User_Current = BitConverter.ToInt16(buffer, 0);
                         break;
                     default:
-                        Console.WriteLine("Default Opcode: {0}", decode.opcode);
+                        Console.WriteLine("Default Opcode: {0} (0x{0:X4}), Length: {1}", decode.opcode, decode.buffer.Length);
+                        Console.WriteLine("  Hex: {0}", BitConverter.ToString(decode.buffer).Replace("-", " "));
                         break;
                 }
             }

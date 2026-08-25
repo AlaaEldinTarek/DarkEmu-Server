@@ -18,17 +18,16 @@ namespace LoginServer
             {
                 PacketReader Reader = new PacketReader(PacketInformation.buffer);
 
-                if (Reader.Byte() == 18)
+                byte locale = Reader.Byte();
                 {
                     string ID = Reader.Text();
                     string PW = Reader.Text();
-                    byte ukn = Reader.Byte(); // 0xff
                     UInt16 ServerID = Reader.UInt16();
                     int lResult = 99;
 
-                    //Console.WriteLine("Id:{0} Pass:{1} ServerID:{2}",ID,PW,ServerID);
+                    Console.WriteLine("Login attempt: Id={0} ServerID={1}", ID, ServerID);
 
-                    SRX_Serverinfo SSI = GSList[ServerID];
+                    GSList.TryGetValue(ServerID, out SRX_Serverinfo SSI);
                     if (SSI != null)
                     {
                         UInt16 myKey = 0;

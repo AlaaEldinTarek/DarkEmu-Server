@@ -11,64 +11,30 @@ namespace LoginServer
 {
     public partial class Systems
     {
+        // SERVER_GATEWAY_PATCH_RESPONSE (0xA100): always report "up to date" (single
+        // byte 0x01) rather than a version mismatch, since DarkEmu doesn't track a
+        // real patch/file-manifest system - clients that report any version are let
+        // through. The client's own reported version (if any) is still parsed and
+        // stored on the connection.
         public void Patch()
         {
-            //PacketReader Reader = new PacketReader(PacketInformation.buffer);
-            //Reader.Skip(1);
             try
             {
-                PacketWriter writer = new PacketWriter();
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.DWord(0x05000101);
-                writer.Byte(0x20);
-                client.Send(writer.GetBytes());
-
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.DWord(0x01000100);
-                writer.DWord(0x00050628);
-                writer.Word(0x00);
-                writer.Byte(0x02);
-                client.Send(writer.GetBytes());
-
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.DWord(0x05000101);
-                writer.Byte(0x60);
-                client.Send(writer.GetBytes());
-
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.DWord(0x02000300);
-                writer.Word(0x0200);
-                client.Send(writer.GetBytes());
-
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.DWord(0x00000101);
-                writer.Byte(0xA1);
-                client.Send(writer.GetBytes());
-
-                writer.Create(SERVER.SERVER_MAIN);
-                writer.Word(0x0100);
-                client.Send(writer.GetBytes());
-
-                /*if (Reader.Text() == "SR_Client")
+                PacketReader reader = new PacketReader(PacketInformation.buffer);
+                try
                 {
-                    int version = Reader.Int32();
-                    client.Version = version;
-                    //We must keep the version equal to implent patch server later on in development.
-                    //When a client isnt equal to our server information, disconnect or update.
-                    if (version == LoginServer.Global.Versions.clientVersion) 
+                    if (reader.Text() == "SR_Client")
                     {
-                        client.Send(LoadGame_1());
-                        client.Send(LoadGame_2());
-                        client.Send(LoadGame_3());
-                        client.Send(LoadGame_4());
-                        client.Send(LoadGame_5());
-                        client.Send(Clientok());
+                        client.Version = reader.Int32();
                     }
-                    else
-                    {
-                        // client.Send(PatchRequest());
-                    }
-                }*/
+                }
+                catch (Exception) { }
+                reader.Close();
+
+                PacketWriter writer = new PacketWriter();
+                writer.Create(0xA100);
+                writer.Byte(0x01); // up to date
+                client.Send(writer.GetBytes());
             }
             catch (Exception)
             {

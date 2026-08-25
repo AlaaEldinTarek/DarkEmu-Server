@@ -52,7 +52,9 @@ namespace DarkEmu_GameServer
                 {
                     ms = new MemoryStream(buffer);
                     br = new BinaryReader(ms);
-                    dataSize = br.ReadUInt16();
+                    // Top bit is the wire "encrypted" flag - mask it off, it's not part of
+                    // the actual length (see Handshake.cs).
+                    dataSize = (ushort)(br.ReadUInt16() & 0x7FFF);
                     br.Close();
                     ms.Close();
                     br.Dispose();
@@ -72,7 +74,7 @@ namespace DarkEmu_GameServer
                         ms = new MemoryStream(buffer);
                         br = new BinaryReader(ms);
 
-                        dataSize = br.ReadUInt16();
+                        dataSize = (ushort)(br.ReadUInt16() & 0x7FFF);
 
                         byte[] b = new byte[dataSize];
                         Array.Copy(buffer, 6, b, 0, dataSize);

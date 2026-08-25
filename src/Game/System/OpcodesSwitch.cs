@@ -21,6 +21,13 @@ namespace DarkEmu_GameServer
             {
                 Systems sys = (Systems)de.Packet;
                 sys.PacketInformation = de;
+
+                if (sys.client.HsState != HandshakeState.Completed)
+                {
+                    Handshake.HandlePacket(de, sys.client);
+                    return;
+                }
+
                 //Console.WriteLine("Recv: (0x{0})", de.opcode.ToString("X4"));
                 switch (de.opcode)
                 {
@@ -33,6 +40,7 @@ namespace DarkEmu_GameServer
                         sys.Patch();
                         break;
                     case CLIENT_CONNECTION:
+                    case CLIENT_CONNECTION_GLOBAL:
                         sys.Connect();
                         break;
                     case CLIENT_CHARACTERSCREEN:

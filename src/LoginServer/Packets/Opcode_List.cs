@@ -20,6 +20,7 @@ namespace LoginServer
             CLIENT_UPDATE = 0x6100,
             CLIENT_UNKNOWN = 0x6101,
             CLIENT_AUTH = 0x6102,
+            CLIENT_AUTH_GLOBAL = 0x610A,
             CLIENT_SERVERLIST = 0x6101,
             CLIENT_OPEN = 0x6104,
             CLIENT_UNKNOWN2 = 0x6107,

@@ -47,7 +47,11 @@ namespace LoginServer
                 {
                     ms = new MemoryStream(buffer);
                     br = new BinaryReader(ms);
-                    dataSize = br.ReadUInt16();
+                    // Top bit is the wire "encrypted" flag (Silkroad.Net-style clients set it
+                    // even on messages we never actually encrypt, since we only negotiate the
+                    // KeyExchange handshake option, not Encryption) - mask it off, it's not
+                    // part of the actual length.
+                    dataSize = (ushort)(br.ReadUInt16() & 0x7FFF);
                     br.Close();
                     ms.Close();
                     br.Dispose();
@@ -66,7 +70,7 @@ namespace LoginServer
                         ms = new MemoryStream(buffer);
                         br = new BinaryReader(ms);
 
-                        dataSize = br.ReadUInt16();
+                        dataSize = (ushort)(br.ReadUInt16() & 0x7FFF);
 
                         byte[] b = new byte[dataSize];
                         Array.Copy(buffer, 6, b, 0, dataSize);

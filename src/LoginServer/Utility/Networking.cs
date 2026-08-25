@@ -82,7 +82,7 @@ namespace LoginServer
                     serverSocket.BeginAccept(new AsyncCallback(ClientConnect), null);
                     try
                     {
-                        wSocket.Send(new byte[] { 0x01, 0x00, 0x00, 0x50, 0x00, 0x00, 0x01 });
+                        Handshake.SendBegin(Player);
                         wSocket.BeginReceive(Player.tmpbuf, 0, Player.tmpbuf.Length, SocketFlags.None, new AsyncCallback(Player.ReceiveData), wSocket);
                     }
                     catch (SocketException){}
@@ -115,6 +115,13 @@ namespace LoginServer
             public byte[] buffer = new byte[MAX_BUFFER];
             public byte[] tmpbuf = new byte[128];
             public int Version = 0;
+
+            // Handshake state (see Handshake.cs). HandshakeState.None until the real
+            // DH handshake with this client completes; normal packet opcodes are only
+            // dispatched to the game logic switch once it's Completed.
+            public HandshakeState HsState = HandshakeState.None;
+            public uint HsGenerator, HsPrime, HsLocalPrivate, HsLocalPublic, HsRemotePublic;
+            public byte[] HsKey; // the 8-byte KeyExchange "_key" field, transformed into the final session key
 
             public void ReceiveData(IAsyncResult ar)
             {

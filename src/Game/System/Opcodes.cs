@@ -16,6 +16,7 @@ namespace DarkEmu_GameServer
             CLIENT_CHARACTERSCREEN = 0x7007,
             CLIENT_PATCH = 0x9000,
             CLIENT_CONNECTION = 0x6103,
+            CLIENT_CONNECTION_GLOBAL = 0x6118,
             CLIENT_PING = 0x2001,
             CLIENT_PING2 = 0x2002,
             CLIENT_INGAME_REQUEST = 0x7001,

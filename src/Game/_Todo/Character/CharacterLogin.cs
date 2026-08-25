@@ -27,8 +27,11 @@ namespace DarkEmu_GameServer
                 string ID = Reader.Text();
                 string PW = Reader.Text();
                 Reader.Close();
+                // AUTH (0x6103, "Global"-style clients) sends SHA-256(password); AUTH_RIGID
+                // (0x6118, the "Rigid"/iSRO2015 client build) sends plaintext.
+                bool hashed = PacketInformation.opcode == CLIENT_CONNECTION;
                 //Set login result information
-                int LoginResult = LoginUser(ID, ref PW, ref Player, true);
+                int LoginResult = LoginUser(ID, ref PW, ref Player, true, hashed);
                 //If the login is succesfull
                 if (LoginResult == 0)
                 {

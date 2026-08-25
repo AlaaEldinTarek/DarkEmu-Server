@@ -29,9 +29,8 @@ namespace LoginServer
                     Writer.Bool(true);
                     Writer.Word(GS.Value.id);
                     Writer.Text("1"+GS.Value.name);
-                    Writer.Word(GS.Value.usedSlots);
-                    Writer.Word(GS.Value.maxSlots);
                     Writer.Byte(GS.Value.status);
+                    Writer.Byte(0);
                 }
             }
 

@@ -95,7 +95,7 @@ namespace DarkEmu_GameServer
 
                     try
                     {
-                        wSocket.Send(new byte[] { 0x01, 0x00, 0x00, 0x50, 0x00, 0x00, 0x01 });
+                        Handshake.SendBegin(Player);
                         wSocket.BeginReceive(Player.tmpbuf, 0, Player.tmpbuf.Length, SocketFlags.None, new AsyncCallback(Player.ReceiveData), wSocket);
                     }
                     catch (SocketException ex)
@@ -148,6 +148,11 @@ namespace DarkEmu_GameServer
             public byte[] buffer = new byte[MAX_BUFFER]; // packet buffer
             public byte[] tmpbuf = new byte[128]; // async read buffer
             public bList<byte[]> BuffList = new bList<byte[]>();
+
+            // Handshake state (see Handshake.cs).
+            public HandshakeState HsState = HandshakeState.None;
+            public uint HsGenerator, HsPrime, HsLocalPrivate, HsLocalPublic, HsRemotePublic;
+            public byte[] HsKey;
             public void ReceiveData(IAsyncResult ar)
             {
                 Socket wSocket = (Socket)ar.AsyncState;
