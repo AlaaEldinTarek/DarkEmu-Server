@@ -18,23 +18,26 @@ namespace DarkEmu_GameServer
             return Regex.Replace(Charactername, "[^a-zA-Z0-9.]+", "", RegexOptions.Compiled);
         }
 
-        //Create temporary bool for race check default false = chinese, true = european
-        bool European;
-        //Set definition for ini usage
-        Framework.Ini ini;
-        //Temp random location definition
-        int randomx = 0;
-        int randomy = 0;
-        int randomz = 0;
-        int randomysec = 0;
         //Void creation for characters
         void CharacterCreate()
         {
             //Start wrapper for catching errors
             try
             {
-                //Check the amount of characters created (If 4 then we return).
-                if (MsSQL.GetRowsCount("SELECT * FROM character WHERE account='" + Player.AccountName + "'") == 4)
+                //Set definition for ini usage
+                Framework.Ini ini;
+                //Temp random location definition
+                int randomx = 0;
+                int randomy = 0;
+                int randomz = 0;
+                int randomysec = 0;
+                //Create temporary bool for race check default false = chinese, true = european
+                //(local, not a field - a field here leaked across creation attempts on the same
+                //connection: a European create would leave this true for a later Chinese create
+                //on the same session, since a non-European model never reset it back to false)
+                bool European = false;
+                //Check the amount of characters created (If 4 or more we return).
+                if (MsSQL.GetRowsCount("SELECT * FROM character WHERE account='" + Player.AccountName + "'") >= 4)
                     return;
                 //Open our packet reader
                 PacketReader Reader = new PacketReader(PacketInformation.buffer);
@@ -58,6 +61,35 @@ namespace DarkEmu_GameServer
                 Item[3] = Reader.Int32();
                 //Close packet reader
                 Reader.Close();
+                //Reject unknown/unloaded item refs up front - Data.ItemBase is a fixed 40000-slot
+                //array indexed directly by ref id, and an unloaded slot is null (a sealed class,
+                //not a struct), so indexing it below without this check throws (Index/NullReference)
+                //on any bad id, gets swallowed by the catch at the bottom, and leaves the client
+                //hanging with no response at all instead of a real error.
+                foreach (int itemid in Item)
+                {
+                    if (itemid < 0 || itemid >= Data.ItemBase.Length || Data.ItemBase[itemid] == null)
+                    {
+                        client.Send(Packet.CharacterActionError(1, 0x0403)); // UIO_SMERR_INVALID_CHARGEN_INFO
+                        return;
+                    }
+                }
+                //Same problem, same fix, for the character model: nothing here ever validated it
+                //against Data.ObjectBase (also a fixed-size array of a sealed class, so an
+                //unloaded/bogus model id is null there too). An invalid model was never a problem
+                //at creation time itself - `character.chartype` just stores whatever int it's
+                //given - but it crashes later, at world-entry time, in PlayerDataLoad() reading
+                //`Data.ObjectBase[Model].Race` (CharacterLoading.cs) with no null check either.
+                //That crash then triggers the client's own auto-logoff-on-error handling, which
+                //saves its half-initialized in-memory character back over the correct DB row -
+                //so a bad model silently destroys the character's stats the first time it's
+                //joined, not at creation. Confirmed by testing both ways against a real client.
+                if (NewCharacterModel < 0 || NewCharacterModel >= Data.ObjectBase.Length ||
+                    Data.ObjectBase[NewCharacterModel] == null)
+                {
+                    client.Send(Packet.CharacterActionError(1, 0x0403)); // UIO_SMERR_INVALID_CHARGEN_INFO
+                    return;
+                }
                 //Set default character stats
                 double MagicalDefense = 3;
                 double PhysicalDefense = 6;
@@ -96,12 +128,14 @@ namespace DarkEmu_GameServer
                 if (CharacterCheck(NewCharacterName))
                 {
                     //If bad send informational packet
-                    client.Send(Packet.CharacterName(4));
+                    client.Send(Packet.CharacterActionError(1, 0x040D)); // UIO_SMERR_NOT_ALLOWED_CHARNAME
                     //Finally return.
                     return;
                 }
-                //Random x y z output
-                int random = rnd.Next(1, 3);
+                //Random x y z output - upper bound is exclusive, so this must be 4 to ever pick
+                //location 3; as written it could only ever produce 1 or 2, making every "random==3"
+                //branch below permanently dead code.
+                int random = rnd.Next(1, 4);
                 //If player is creating a european character
                 if (European)
                 {
@@ -243,7 +277,7 @@ namespace DarkEmu_GameServer
                         "', min_magatk='" + Math.Round(MinimalMagicalAttack) +
                         "', max_magatk='" + Math.Round(MaxMagicalAttack) +
                         "', phydef='" + Math.Round(PhysicalDefense) +
-                        "', magdef='" + Math.Round(PhysicalDefense) +
+                        "', magdef='" + Math.Round(MagicalDefense) +
                         "', parry='" + Math.Round(ParryRatio) +
                         "', hit='" + Math.Round(HitRatio) +
                         "' where name='" + NewCharacterName + "'");
@@ -273,7 +307,7 @@ namespace DarkEmu_GameServer
                 //If Character name is in use
                 if (CharacterCheck(Charactername))
                     //Send in use packet
-                    client.Send(Packet.CharacterName(4));
+                    client.Send(Packet.CharacterActionError(4, 0x040D)); // UIO_SMERR_NOT_ALLOWED_CHARNAME
                 //If character name is ok
                 else 
                     //Send succes packet

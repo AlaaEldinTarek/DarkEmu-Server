@@ -135,10 +135,110 @@ already independently confirmed working against that real client.
 
 With all six fixed, MYBot's full gateway (handshake → patch → shard list → login) and agent
 (handshake → auth → character list) flow round-trips correctly end-to-end against this
-server. Not yet exercised: character creation, world entry, and anything past character
-select - `Gamesystem/Character/CharacterCreate.cs` and most of gameplay (`_Todo/` folder)
-were already very incomplete in the original 2011 project before this session and weren't
-touched.
+server. Not yet exercised at this point in the session: character creation, world entry,
+and anything past character select - `Gamesystem/Character/CharacterCreate.cs` and most of
+gameplay (`_Todo/` folder) were already very incomplete in the original 2011 project before
+this session and weren't touched. (Both creation and, as it turned out, world entry itself
+got validated later the same day - see the sections below.)
+
+## Character creation, fixed and validated end-to-end (2026-08-25, later same day)
+
+Same session, continued: tackled the "not yet exercised" item above. Real fields for the
+CHARACTER_SELECTION_ACTION (`0x7007`/`0xB007`) Create request/response aren't in RSBot's
+source at all (RSBot never implements character creation - it's a farming bot that assumes
+characters already exist) - sourced from `raw.githubusercontent.com/wiki/
+DummkopfOfHachtenduden/SilkroadDoc/AGENT_CHARACTER_SELECTION_ACTION.md`'s raw markdown
+instead (same "prefer raw over rendered" lesson as the shard-list/character-list fixes).
+Also added the matching client-side Create request to MYBot's own `MYBot.Network.Agent`
+library (it only had List before) so this could actually be tested live, not just read-
+reviewed - see MYBot's own `NOTES.md` (2026-08-25, later entry) for that side.
+
+Real bugs found and fixed in `Gamesystem/Character/Creation.cs` (`CharacterCreate()`/
+`CharacterCheck()`) and `_Todo/Packet/CharacterLoad.cs`:
+
+1. **Error responses were shaped for an entirely different, older client generation.**
+   `Packet.CharacterName(byte errocode)` wrote `action=4 (hardcoded, wrong for a Create
+   failure), result=2, 0x10, errorCode-as-1-byte` - not the real `action, result=2,
+   errorCode-as-ushort` shape this opcode family actually uses (confirmed by the same raw
+   wiki page, and consistent with `ScreenSuccess()`'s already-correct `action, result=1`
+   shape for the success case). Added `Packet.CharacterActionError(byte action, ushort
+   errorCode)` and pointed both failure paths (duplicate name on Create, duplicate name on
+   CheckName) at it with real documented error codes (`0x040D
+   UIO_SMERR_NOT_ALLOWED_CHARNAME`, `0x0403 UIO_SMERR_INVALID_CHARGEN_INFO`).
+2. **The character-list response (`Listening.cs`) was missing about a third of its
+   per-character fields**, entirely masked in the earlier validation because the test
+   account had zero characters (a byte count of `0` round-trips fine no matter what the
+   per-character layout looks like). Reading RSBot's own real client-observed
+   `CharacterListing.cs` handler (AGPL, facts only) - the same source MYBot's own
+   character-list parser was independently built from - showed the real layout needs an
+   unlabeled string between Name and Scale (nobody, including RSBot's own author, knows
+   what it's for), a skill-point int, a region ushort, a last-logout-timestamp uint, and a
+   guild-membership/rename-flag/academy-class group, none of which DarkEmu's 2011 layout
+   ever wrote. Added all of them - the ones DarkEmu has real data for (skill points from
+   the `sp` column, region packed from `xsect`/`ysect`) use it; the ones it has no data for
+   at all (the unknown string, last-logout timestamp, guild/academy class) honestly write
+   empty/zero rather than guess, same as MYBot's own documented policy for genuinely
+   undocumented fields elsewhere in this same packet family.
+3. **`European` (and the scratch position locals) were fields on `Systems`, not locals in
+   `CharacterCreate()`** - `Systems` is a per-connection object, so a European character
+   created first would leave `European = true` stuck for a later Chinese-character create
+   attempt on the *same connection*, since a Chinese model never resets it back to `false`.
+   Made them all locals.
+4. **`rnd.Next(1, 3)` can only ever return 1 or 2** (`Next`'s upper bound is exclusive) - so
+   every `random == 3` spawn-location branch, for both races, was permanently dead code.
+   Fixed to `rnd.Next(1, 4)`.
+5. **No bounds/existence check on the four client-supplied item ref IDs** before indexing
+   `Data.ItemBase` (a fixed 40000-slot array of a sealed class, so an out-of-range or
+   never-loaded id throws Index/NullReference) - silently caught by the outer `catch`,
+   leaving the client hanging with no response at all instead of a real error. Added a
+   check that sends `CharacterActionError(1, 0x0403)` and returns cleanly instead.
+6. **The final stat `UPDATE` wrote `magdef` from `PhysicalDefense` instead of
+   `MagicalDefense`** - copy-paste from the `phydef` line above it. Fixed.
+7. **The character-count guard used `== 4`** instead of `>= 4` - harmless in practice since
+   nothing else could produce 5+, but a real off-by-comparison bug.
+
+**Validated live, end to end**, via MYBot's `ConsoleHarness agent ... --create <name>
+<refObjId> <scale> <mailItemId> <pantsItemId> <bootsItemId> <weaponItemId>` (new flag,
+added this session) against this server with SQL Server running: Create succeeded, the
+follow-up List response decoded byte-for-byte correctly by MYBot's independent parser
+(every field checked by hand against the raw bytes - region packing, item/mastery
+side-effects from the weapon choice, all of it), and the DB row had the right stats,
+position, items, and masteries (`magdef` and `phydef` now genuinely different values,
+confirming fix #6). A second character created with `--list-only` (so it was never
+joined) stayed correct in the DB indefinitely - see the next paragraph for why that
+distinction mattered.
+
+## World entry: actually works end-to-end (correction to the paragraph above, same day)
+
+The first pass at this wrote up "joining a freshly created character corrupts its own
+stats" as a real, separately-scoped world-entry bug (`CHARACTER_SELECTION_JOIN` succeeded,
+then `GameServer`'s console logged `Player Data Load Error
+System.NullReferenceException ... at Systems.PlayerDataLoad() in
+_Todo\Character\CharacterLoading.cs:line 489`, followed by an auto-logoff that saved the
+half-initialized character back over the good DB row). That diagnosis was wrong - it was a
+bug in the test, not the server. `PlayerDataLoad()` line 489 does
+`Data.ObjectBase[Character.Information.Model].Race` with no null check; `Data.ObjectBase`
+is a fixed 40000-slot array of a sealed class (unloaded slots are `null`), and the test
+character's model (`refObjId=1`, picked arbitrarily) was never a real, loaded character
+model - real ones are specific per-class entries like `CHAR_CH_MAN_WARRIOR` (id `1919`),
+the Chinese-side equivalent of the European `14715-14745` range `CharacterCreate()` already
+special-cases. Retested with a real model id and a matching weapon (sword → Warrior) and
+the *entire* pipeline completed successfully: create → list → join → `CHAR_DATA_END`
+(`0x34A6`) → `GAME_READY`, with the character's DB row reading back correct in every field
+afterward (not zeroed). **This is the first time this whole project (DarkEmu or MYBot) has
+ever confirmed world entry working end-to-end against a real server** - MYBot's own
+`NOTES.md` had flagged `CHAR_DATA_END`'s payload as genuinely undocumented and unreachable
+without a real capture; this run produced exactly that capture.
+
+The real, narrower bug: `CharacterCreate()` validated the four client-sent item ids (see
+fix #5 above) but never validated the character model the same way, so a bad/unloaded
+model id could still be persisted and would crash `PlayerDataLoad()` - and corrupt that
+character - the first time anyone tried to join it, rather than failing cleanly at
+creation time. Fixed the same way as the item check: reject with
+`CharacterActionError(1, 0x0403)` if `NewCharacterModel` is out of range or unloaded in
+`Data.ObjectBase`. Retested the original bad-model input after the fix: clean error
+response (`action=1, result=2, errorCode=0x0403`), no character created, nothing to
+corrupt later.
 
 ## Test data
 
@@ -149,3 +249,8 @@ resetting to `0` between test runs if a previous run didn't clean up:
 ```sql
 UPDATE users SET online = 0 WHERE id = 'test';
 ```
+
+The account is kept at zero characters between sessions (delete from `char_items`,
+`mastery`, `character_rev`, then `character`, all keyed by the test account/character, if
+a run leaves any behind) - `CharacterCreate()`'s 4-character cap and the "does this
+round-trip with an empty list" baseline both depend on starting clean.

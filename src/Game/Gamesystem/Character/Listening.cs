@@ -27,16 +27,25 @@ namespace DarkEmu_GameServer
                 //While the reader is reading data from the database
                 while (reader.Read())
                 {
-                    Writer.DWord(reader.GetInt32(3));           // DWord Skin Model
+                    Writer.DWord(reader.GetInt32(3));           // DWord RefObjID (skin model)
                     Writer.Text(reader.GetString(2));           // String Name
-                    Writer.Byte(reader.GetByte(4));             // Byte Skin Volume
+                    //Real ("Global"-and-up) clients read an extra string here between Name and
+                    //Scale that isn't in DarkEmu's original 2011 layout at all (RSBot's own author
+                    //flagged it "what is this?" - nobody knows what it's for, so this always writes
+                    //empty). Skipping it desyncs every field for the rest of this character's entry.
+                    Writer.Text("");                            // String Unknown (real clients expect it, meaning is undocumented)
+                    Writer.Byte(reader.GetByte(4));              // Byte Scale (skin volume)
                     Writer.Byte(reader.GetByte(5));             // Byte Level
                     Writer.LWord(reader.GetInt64(12));          // Long Experience
                     Writer.Word(reader.GetInt16(6));            // Word STR
                     Writer.Word(reader.GetInt16(7));            // Word INT
                     Writer.Word(reader.GetInt16(8));            // Attribute points
+                    Writer.DWord(reader.GetInt32(14));          // DWord Skill points ("sp" column - also missing from the original layout)
                     Writer.DWord(reader.GetInt32(9));           // HP
                     Writer.DWord(reader.GetInt32(10));          // MP
+                    //Region id - real clients expect this packed (xsect low byte, ysect high byte),
+                    //also missing from the original layout.
+                    Writer.Word((ushort)(reader.GetByte(16) | (reader.GetByte(17) << 8)));
                     //Set defnition for current time
                     DateTime CurrentTime = DateTime.Now;
                     //Subtract the current time with deletion time information
@@ -65,9 +74,17 @@ namespace DarkEmu_GameServer
                         //State byte = 0 Standing
                         Writer.Byte(0);
                     }
-                    //Static
-                    Writer.Word(0);
-                    Writer.Byte(0);
+                    //Last logout timestamp - also missing from the original layout, and DarkEmu
+                    //doesn't track this anywhere; 0 is an honest "unknown" rather than a guess.
+                    Writer.DWord(0);
+                    //Guild membership - DarkEmu's schema has no per-character guild membership data
+                    //available here, so this honestly reports "no guild" (0) rather than guessing;
+                    //the rename-name flag must stay 0 too, since a nonzero flag tells the real client
+                    //to read one more string field, and guessing that wrong would desync every
+                    //character after this one.
+                    Writer.Byte(0);                             // Byte Guild member class (0 = no guild)
+                    Writer.Byte(0);                             // Byte Guild rename-required flag (0 = no trailing name field)
+                    Writer.Byte(0);                             // Byte Academy member class
                     //Get normal equipped items upto slot 8 not in avatar slots
                     Function.Items.PrivateItemPacket(Writer, reader.GetInt32(0), 8, 0, false);
                     //Get avatar type items

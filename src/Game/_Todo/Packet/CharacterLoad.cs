@@ -113,6 +113,19 @@ namespace DarkEmu_GameServer
             Writer.Byte(errocode);
             return Writer.GetBytes();
         }
+        //Modern (0xB007) CHARACTER_SELECTION_ACTION error response: action byte identifying which
+        //request failed (1=Create, 3=Delete, 4=CheckName, 5=Restore), result byte 0x02 for error,
+        //then the real 2-byte UIO_SMERR_*/UIO_MSG_ERROR_* code - not the single legacy error byte
+        //CharacterName() above writes, which predates this client generation's response shape.
+        public static byte[] CharacterActionError(byte action, ushort errorCode)
+        {
+            PacketWriter Writer = new PacketWriter();
+            Writer.Create(Systems.SERVER_CHARACTERSCREEN);
+            Writer.Byte(action);
+            Writer.Byte(2);
+            Writer.Word(errorCode);
+            return Writer.GetBytes();
+        }
         public static byte[] ScreenSuccess(byte type)
         {
             PacketWriter Writer = new PacketWriter();
