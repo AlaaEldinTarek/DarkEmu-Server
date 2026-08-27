@@ -240,17 +240,41 @@ creation time. Fixed the same way as the item check: reject with
 response (`action=1, result=2, errorCode=0x0403`), no character created, nothing to
 corrupt later.
 
+## Formed-party matching/listening: two real bugs found and fixed (2026-08-27)
+
+Found while live-testing MYBot's own newly-built formed-party feature (`PARTY_MATCHING_*`,
+`0x7069`-`0x706D`/`0x306E`) against this server - see MYBot's own `NOTES.md`/`FORMED_PARTY_PLAN.md`
+(2026-08-27) for the full live-testing narrative from that side. Both fixes are narrow and
+preserve the original code's intent rather than inventing new behavior.
+
+1. **`JoinFormedRequest()` (`Gamesystem/PartyPackets/JoinPackets.cs`) crashed on any non-guilded
+   requester**, blocking the entire join flow outright (the party leader never received the
+   incoming-join notification at all). Checked `requesting.Network.Guild != null` before reading
+   `.Name` - but `Network.Guild` is never actually null (confirmed from the sibling
+   `Party_DataMember`/`Party_Data` builders in `PartyPackets/PartyDataPackets.cs`, which correctly
+   check `.Guild.Name != null` instead). Fixed to match that same, already-correct pattern.
+2. **`FormedResponse()`'s decline branch (`Gamesystem/Party/Join.cs`) always crashed too** - the
+   whole method is guarded by `sys.Character.Network.Party == null` further up, but the decline
+   branch then unconditionally reads `sys.Character.Network.Party.Members.Count` regardless,
+   guaranteeing a `NullReferenceException` on every single decline. Fixed with a minimal added
+   null check (`sys.Character.Network.Party == null || ...`). **Not fully fixed**: even past the
+   crash, neither branch actually notifies the requester of anything - real, deeper gap, left
+   alone since no available source describes what a real decline response should contain, and
+   inventing one would go beyond "fix the crash".
+
 ## Test data
 
-A test SQL Server account exists for this: username `test`, password `test123`
-(plaintext in the DB, as this whole schema expects). The `online` flag on that row needs
-resetting to `0` between test runs if a previous run didn't clean up:
+Three test SQL Server accounts exist for this: `test`/`test123`, `test2`/`test123`,
+`test3`/`test123` (plaintext in the DB, as this whole schema expects) - `test2`/`test3` were
+added 2026-08-27 for casual-party/formed-party live tests that need multiple simultaneous
+sessions (this server only allows one active session per account). The `online` flag on these
+rows needs resetting to `0` between test runs if a previous run didn't clean up:
 
 ```sql
-UPDATE users SET online = 0 WHERE id = 'test';
+UPDATE users SET online = 0 WHERE id IN ('test', 'test2', 'test3');
 ```
 
-The account is kept at zero characters between sessions (delete from `char_items`,
+Each account is kept at zero characters between sessions (delete from `char_items`,
 `mastery`, `character_rev`, then `character`, all keyed by the test account/character, if
 a run leaves any behind) - `CharacterCreate()`'s 4-character cap and the "does this
 round-trip with an empty list" baseline both depend on starting clean.

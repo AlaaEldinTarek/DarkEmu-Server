@@ -133,7 +133,7 @@ namespace DarkEmu_GameServer
                     else
                     {
                         //If the party is a new party
-                        if (sys.Character.Network.Party.Members.Count < 1)
+                        if (sys.Character.Network.Party == null || sys.Character.Network.Party.Members.Count < 1)
                         {
                             Character.Information.CheckParty = false;
                         }

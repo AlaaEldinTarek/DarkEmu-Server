@@ -74,7 +74,7 @@ namespace DarkEmu_GameServer
             Writer.Word(1);
             Writer.Word(1);
             //If character is in a guild
-            if (requesting.Network.Guild != null)
+            if (requesting.Network.Guild.Name != null)
                 //Write guild name
                 Writer.Text(requesting.Network.Guild.Name);
             //If character is not in a guild
