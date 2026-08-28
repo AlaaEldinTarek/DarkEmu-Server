@@ -89,8 +89,12 @@ namespace DarkEmu_GameServer
                     //If the owner removes the party set new leader
                     if (Character.Information.UniqueID == Character.Network.Party.LeaderID)
                     {
-                        //Repeat for each member in the party
-                        foreach (int partymembers in Character.Network.Party.Members)
+                        //Repeat for each member in the party - iterate a snapshot copy, not the
+                        //live list, since the Members.Count==1 branch below removes the current
+                        //member from this exact same shared list (partymember.Character.Network.Party
+                        //is the same party object as Character.Network.Party), which throws
+                        //InvalidOperationException ("Collection was modified") if iterated directly.
+                        foreach (int partymembers in Character.Network.Party.Members.ToList())
                         {
                             Systems partymember = GetPlayer(partymembers);
                             //Send party update data to player

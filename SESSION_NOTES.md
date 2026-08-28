@@ -262,6 +262,40 @@ preserve the original code's intent rather than inventing new behavior.
    alone since no available source describes what a real decline response should contain, and
    inventing one would go beyond "fix the crash".
 
+## `LeaveParty()`: collection-modified-during-enumeration crash on a 2-member party (2026-08-28)
+
+Found while live-testing MYBot's own newly-built party-member-display UI (`PartyMembersPage`) -
+see MYBot's own `NOTES.md`/`PARTY_MEMBERS_PLAN.md` (2026-08-28) for the full live-testing
+narrative from that side.
+
+**Bug**: `LeaveParty()` (`Gamesystem/Party/Deletion.cs`), leader-leaves branch, does
+`foreach (int partymembers in Character.Network.Party.Members)` and, inside the loop's
+`Members.Count == 1` branch, calls `partymember.Character.Network.Party.Members.Remove(...)`.
+Since every party member's own `Character.Network.Party` points to the *same shared* `party`
+object, this mutates the exact `List<int>` the outer `foreach` is enumerating -
+`System.InvalidOperationException: Collection was modified; enumeration operation may not
+execute`, thrown from the `foreach` statement itself. Only reachable when a 2-member party's
+leader explicitly leaves (`PARTY_LEAVE`, not a disconnect): the leader removes itself from
+`Members` first, leaving `Count == 1` for the one remaining member, which is exactly the branch
+that mutates the list mid-enumeration. A 3+-member leave never hits it - that case takes the
+sibling "reassign leader" branch instead, which only reads `Members[0]`, never mutates.
+
+**Fix**: iterate a snapshot copy instead of the live list -
+`Character.Network.Party.Members.ToList()` in the `foreach`. Minimal, preserves the original
+loop's intent exactly (every member still gets the same packets in the same order), just no
+longer aliases the list being mutated inside the loop body. `System.Linq` was already imported in
+this file.
+
+**Not touched, worth flagging if this file gets revisited**: the sibling non-leader-leave branch
+(further down the same method) has an outwardly similar-looking
+`partym.Character.Network.Party.Members.Remove(Character.Information.UniqueID)` call inside its
+own `foreach (int partymember in Character.Network.Party.Members)` - but the leaving member's own
+id was already removed from that same shared list earlier in the method (before this loop even
+starts), so this second removal is a no-op (`List<T>.Remove` on an absent item doesn't touch the
+list's version counter) and doesn't crash. Left alone since it isn't observably broken, but it's
+fragile in the same family as the bug above - a future change to the removal order here could
+silently reintroduce the same crash.
+
 ## Test data
 
 Three test SQL Server accounts exist for this: `test`/`test123`, `test2`/`test123`,
